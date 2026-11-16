@@ -14,113 +14,39 @@ Everything marked TODO(server) is open for a team member to pick up.
 """
 
 from protocol import *
-import random
 
 
 async def handle_join_game(hub, conn, payload):
-    name = payload.get("playerName", "").strip()
-    if not name:
-        await hub.send(conn, INVALID_ACTION, reason="playerName is required")
-        return
-    hub.players[conn].name = name
-    await hub.broadcast(PLAYER_JOINED, playerName=name, character=None)
+    await hub.game_session.add_player(conn, payload.get("playerName", ""))
 
 
 async def handle_select_character(hub, conn, payload):
-    # The 6 characters
-    valid_characters = {
-            "scarlet",
-            "mustard",
-            "white",
-            "green",
-            "peacock",
-            "plum",
-    }
-
-    # Get requested character
-    character = payload.get("character")
-
-    # Validate selection exists
-    if character not in valid_characters:
-        await hub.send(conn, INVALID_ACTION, reason="Invalid character")
-        return
-
-    # Validate selection available
-    for other_conn, player in hub.players.items():
-        if other_conn != conn and player.character == character:
-            await hub.send(conn, INVALID_ACTION, reason=f"{character} is already taken")
-            return
-
-    # Save character selection to hub.players[conn].character
-    hub.players[conn].character = character
-
-    # Broadcast message
-    # PLAYER_JOINED (or characterSelected once that message is added to the SRS).
-    await hub.broadcast(CHARACTER_SELECTED, playerName=hub.players[conn].name, character=character)
+    await hub.game_session.select_character(hub.players[conn], payload.get("character"))
 
 
 async def handle_start_game(hub, conn, payload):
-    # TODO - Should block new players from joining the game at this point. Will also have to add code to unblock this if for some reason we don't start the game (like there aren't 6 players)
-    # block_new_joins()
-
-    # Get all connected players
-    players = list(hub.players.values())
-
-    # Ensure there's enough players
-    player_count = len(players)
-    if player_count < 2 or player_count > 6:
-        await hub.send(conn, INVALID_ACTION, reason=f"There are {player_count} player(s), should be 2-6")
-        return
-
-    # Create random turn order
-    random.shuffle(players)
-
-    # Assign turn orders
-    turnOrder = [] # This is the payload for broadcast message GAME_STARTED
-    for turn_order, player in enumerate(players, start=1):
-        player.turn_order = turn_order
-        turnOrder.append(
-            {
-                "name": player.name,
-                "character": player.character,
-                "turn_order": turn_order
-            }
-        )
-
-    # Send the turn order to all clients
-    await hub.broadcast(GAME_STARTED, turnOrder=turnOrder)
+    await hub.game_session.start_game(conn)
 
 
 async def handle_move_request(hub, conn, payload):
-    # TODO(server): broadcast CHARACTER_MOVED {character, location: destination}.
-    await hub.send(conn, INVALID_ACTION, reason="moveRequest not implemented yet")
+    await hub.game_session.move_player(conn, payload.get("destination"))
 
 
 async def handle_make_suggestion(hub, conn, payload):
-    # TODO(server): this is the most important demo flow:
-    #   1. broadcast SUGGESTION_MADE {player, suspect, weapon, room}
-    #   2. broadcast CHARACTER_MOVED for the suspect (moved into the room)
-    #   3. send REQUEST_DISPROVE to the *next* player only {suggestion, matchingCards}
-    #   Store the pending suggestion on the hub so handle_disprove_response can find
-    #   the suggester. Also demo the CANNOT_DISPROVE path (e.g. if no other players).
-    await hub.send(conn, INVALID_ACTION, reason="makeSuggestion not implemented yet")
+    await hub.game_session.make_suggestion(conn, payload.get("suspect"), payload.get("weapon"))
 
 
 async def handle_disprove_response(hub, conn, payload):
-    # TODO(server): send CARD_SHOWN {card, shownBy} to the suggester ONLY, and
-    #   broadcast SUGGESTION_DISPROVED {disprovingPlayer} (no card) to everyone.
-    await hub.send(conn, INVALID_ACTION, reason="disproveResponse not implemented yet")
+    await hub.game_session.handle_disprove(conn, payload.get("card"))
 
 
 async def handle_make_accusation(hub, conn, payload):
-    # TODO(server): broadcast ACCUSATION_MADE, send ACCUSATION_RESULT to the accuser,
-    #   then broadcast PLAYER_ELIMINATED or GAME_WON (use a canned case file).
-    await hub.send(conn, INVALID_ACTION, reason="makeAccusation not implemented yet")
+    await hub.game_session.make_accusation(conn, payload.get("suspect"),
+                                          payload.get("weapon"), payload.get("room"))
 
 
 async def handle_end_turn(hub, conn, payload):
-    # TODO(server): broadcast TURN_CHANGED {player: next}, send YOUR_TURN to that player.
-    await hub.send(conn, INVALID_ACTION, reason="endTurn not implemented yet")
+    await hub.game_session.end_turn(conn)
 
 
 async def handle_chat_message(hub, conn, payload):

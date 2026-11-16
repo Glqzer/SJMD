@@ -191,6 +191,7 @@ ws.onmessage = (event) => {
       if (!gamePlayers.length) gamePlayers = [...players.values()].map(normalizePlayer);
       // The design specifies these initial positions; later server updates override them.
       positions = new Map(Object.entries(STARTING_POSITIONS));
+      movedBySuggestion = false;
       currentTurnName = null;
       validMoves = [];
       gameMessage("Waiting for turn information…");
@@ -209,6 +210,7 @@ ws.onmessage = (event) => {
       gameMessage("Your turn!");
       break;
     case "turnChanged":
+      if (currentTurnName === joinedName) movedBySuggestion = false;
       currentTurnName = playerNameOf(payload.player);
       validMoves = [];
       movedThisTurn = false;
@@ -222,11 +224,12 @@ ws.onmessage = (event) => {
       if (payload.character && payload.location) {
         positions.set(String(payload.character).toLowerCase(), payload.location);
         if (String(payload.character).toLowerCase() === selectedCharacter && pendingGameAction === "move") {
-          movedThisTurn = true; validMoves = []; moving = false; pendingGameAction = null;
+          movedThisTurn = true; movedBySuggestion = false; validMoves = []; moving = false; pendingGameAction = null;
         }
       }
       break;
     case "suggestionMade":
+      if (playerNameOf(payload.player) !== joinedName && String(payload.suspect).toLowerCase() === selectedCharacter) movedBySuggestion = true;
       if (playerNameOf(payload.player) === joinedName) {
         suggestedThisTurn = true;
         pendingGameAction = null;
@@ -255,6 +258,9 @@ ws.onmessage = (event) => {
     case "suggestionDisproved":
       waitingForDisprove = false;
       if (pendingGameAction === "disprove") { pendingGameAction = null; closeDialog("disprove-dialog"); }
+      break;
+    case "accusationMade":
+      gameMessage(`${playerNameOf(payload.player)} accused ${displayCard(payload.suspect)} with ${displayCard(payload.weapon)} in ${displayCard(payload.room)}.`);
       break;
     case "accusationResult": {
       pendingGameAction = null;
@@ -342,6 +348,7 @@ const COLORS = {scarlet:"#b94545", mustard:"#987100", white:"#777", green:"#4787
 const $ = id => document.getElementById(id);
 let gameStarted = false, gameFinished = false, eliminated = false, gamePlayers = [], currentTurnName = null;
 let positions = new Map(), validMoves = [], hand = [], moving = false, movedThisTurn = false, suggestedThisTurn = false;
+let movedBySuggestion = false;
 let pendingGameAction = null, waitingForDisprove = false, selectedDisprove = null;
 const checkedDisprovers = new Set();
 let resultMode = null, resultCase = null;
@@ -402,9 +409,9 @@ function renderGame() {
   const list=$("turn-order"); list.replaceChildren();
   for(const player of gamePlayers) { const li=document.createElement("li"); li.textContent=`${player.name || "Player"} — ${characterName(player.character)}${player.name===joinedName?" (You)":""} · ${player.eliminated?"Eliminated":player.name===currentTurnName?"Current turn":"Waiting"}`; li.classList.toggle("current",player.name===currentTurnName); list.appendChild(li); }
   $("move-character").disabled=!canAct||movedThisTurn||!validMoves.length;
-  $("make-suggestion").disabled=!canAct||suggestedThisTurn||!ROOMS.flat().includes(ownLocation());
+  $("make-suggestion").disabled=!canAct||suggestedThisTurn||!ROOMS.flat().includes(ownLocation())||!(movedThisTurn||movedBySuggestion);
   $("make-accusation").disabled=!canAct;
-  $("end-turn").disabled=!canAct;
+  $("end-turn").disabled=!canAct||(!movedThisTurn&&!ROOMS.flat().includes(ownLocation()));
   $("reveal-card").disabled=selectedDisprove===null||!!pendingGameAction||ws.readyState!==WebSocket.OPEN;
 }
 function requestMove(id) {
@@ -439,8 +446,8 @@ $("move-character").onclick=()=>{moving=!moving;gameMessage(moving?"Choose a hig
 $("notebook-button").onclick=()=>{$("notebook").hidden=!$("notebook").hidden;};
 $("make-suggestion").onclick=()=>{$("suggestion-room").value=ownLocation()||"";openDialog("suggestion-dialog");};
 $("make-accusation").onclick=()=>openDialog("accusation-dialog");
-$("suggestion-form").onsubmit=e=>{e.preventDefault();if(!ownTurn()||pendingGameAction)return;if(send(MSG.MAKE_SUGGESTION,{suspect:$("suggestion-suspect").value,weapon:$("suggestion-weapon").value})){pendingGameAction="suggestion";closeDialog("suggestion-dialog");gameMessage("Suggestion requested…");renderGame();}};
-$("accusation-form").onsubmit=e=>{e.preventDefault();if(!ownTurn()||pendingGameAction)return;if(send(MSG.MAKE_ACCUSATION,{suspect:$("accusation-suspect").value,weapon:$("accusation-weapon").value,room:$("accusation-room").value})){pendingGameAction="accusation";closeDialog("accusation-dialog");gameMessage("Waiting for accusation result…");renderGame();}};
+$("suggestion-form").onsubmit=e=>{e.preventDefault();if(!ownTurn()||pendingGameAction||waitingForDisprove||suggestedThisTurn||!(movedThisTurn||movedBySuggestion)||!ROOMS.flat().includes(ownLocation()))return;if(send(MSG.MAKE_SUGGESTION,{suspect:$("suggestion-suspect").value,weapon:$("suggestion-weapon").value})){pendingGameAction="suggestion";closeDialog("suggestion-dialog");gameMessage("Suggestion requested…");renderGame();}};
+$("accusation-form").onsubmit=e=>{e.preventDefault();if(!ownTurn()||pendingGameAction||waitingForDisprove)return;if(send(MSG.MAKE_ACCUSATION,{suspect:$("accusation-suspect").value,weapon:$("accusation-weapon").value,room:$("accusation-room").value})){pendingGameAction="accusation";closeDialog("accusation-dialog");gameMessage("Waiting for accusation result…");renderGame();}};
 $("reveal-card").onclick=()=>{if(selectedDisprove!==null&&!pendingGameAction&&send(MSG.DISPROVE_RESPONSE,{card:selectedDisprove})){pendingGameAction="disprove";message($("disprove-message"),"Waiting for confirmation…");renderGame();}};
 $("disprove-dialog").addEventListener("cancel",e=>e.preventDefault());
 $("end-turn").onclick=()=>{if(ownTurn()&&!pendingGameAction&&send(MSG.END_TURN)){pendingGameAction="end";gameMessage("Ending turn…");renderGame();}};
