@@ -134,7 +134,13 @@
         <div class="game-panel"><h3>Players</h3><ol id="turn-order"></ol></div>
         <div class="game-panel"><h3>Your Cards</h3><div id="hand" class="hand-grid">Waiting for cards…</div></div>
         <button id="notebook-button" type="button">Player Notebook</button>
-        <div id="notebook" class="game-panel" hidden><label for="notes">Your private notes</label><textarea id="notes" rows="5" placeholder="Record your clues…"></textarea></div>
+        <div id="notebook" class="game-panel" hidden>
+          <h3>Detective Notebook</h3>
+          <p class="notebook-hint">Cross off cards you know are not in the case file. Your own cards and cards shown to you are crossed off automatically.</p>
+          <div id="checklist" class="checklist"></div>
+          <label for="notes">Your private notes</label><textarea id="notes" rows="5" placeholder="Record your clues…"></textarea>
+        </div>
+        <div class="game-panel"><h3>Game Log</h3><ol id="event-log" class="event-log" aria-live="polite"></ol></div>
       </aside>
       <div class="game-actions">
         <button id="move-character" disabled>Move Character</button>

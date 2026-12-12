@@ -1,16 +1,12 @@
-"""Stub handlers, one per client -> server message (SRS §2.4).
+"""One handler per client -> server message (SRS §2.4).
 
-For the skeletal increment each handler only needs to log the message and send
-back the SRS-defined responses with canned data -- no game rules yet. Real
-logic (board, case file, turn order, rule checks) comes in the minimal increment.
+Each handler unpacks the payload and forwards it to GameSession, which enforces
+the rules and sends the responses (SDD §1.4). Chat is relayed directly.
 
 Each handler gets:
-    hub      -- the Hub from main.py: hub.send(conn, ...) / hub.broadcast(...)
+    hub      -- the Hub: hub.send(conn, ...) / hub.broadcast(...) / hub.game_session
     conn     -- the sender's connection; hub.players[conn] is their Player record
     payload  -- the decoded payload dict
-
-Working examples: handle_join_game, handle_chat_message.
-Everything marked TODO(server) is open for a team member to pick up.
 """
 
 from protocol import *

@@ -13,6 +13,7 @@ class GameSession:
         self.card_handler = CardHandler()
         self.pending_suggestion = None
         self.current_turn = 0
+        self.winner = None
 
     def get_player_by_character(self, character):
         return next((p for p in self.players if p.character == character), None)
@@ -25,14 +26,18 @@ class GameSession:
         return False
 
     async def add_player(self, conn, name):
-        """Register a participant in the waiting session (SDD addPlayer)."""
-        if self.game_status != "Waiting":
-            await self.reject(conn, "Game already started")
-            return None
+        """Register a participant in the waiting session, or reattach a
+        disconnected participant with the same name (SDD addPlayer)."""
         if not isinstance(name, str) or not name.strip():
             await self.reject(conn, "playerName is required")
             return None
         name = name.strip()
+        existing = next((p for p in self.players if p.name == name and not p.connected), None)
+        if existing is not None and not self.hub.players[conn].name:
+            return await self.reconnect_player(conn, existing)
+        if self.game_status != "Waiting":
+            await self.reject(conn, "Game already started")
+            return None
         player = self.hub.players[conn]
         if any(p is not player and p.name == name for p in self.players):
             await self.reject(conn, "Player name already taken")
@@ -49,6 +54,60 @@ class GameSession:
         await self.hub.broadcast(protocol.PLAYER_JOINED,
                                  playerName=player.name, character=player.character)
         return player
+
+    async def reconnect_player(self, conn, player):
+        """Attach a new connection to a disconnected player's seat (SRS Availability)."""
+        self.hub.players[conn] = player
+        player.connected = True
+        await self.hub.send(conn, protocol.GAME_STATE, **self.game_state_for(player))
+        await self.hub.broadcast(protocol.PLAYER_REJOINED, playerName=player.name)
+        return player
+
+    async def handle_disconnect(self, player):
+        """Called by the Hub when a connection closes.
+
+        In the lobby the player is removed. Once the game has started they keep
+        their seat, cards and position so they can rejoin by name; the game
+        waits for them if it is their turn or they must disprove.
+        """
+        player.connected = False
+        if player not in self.players:
+            return
+        if self.game_status == "Waiting":
+            self.players.remove(player)
+        if player.name:
+            await self.hub.broadcast(protocol.PLAYER_LEFT, playerName=player.name)
+
+    def game_state_for(self, player):
+        """Everything a rejoining client needs to redraw the game. Only this
+        player's private information (hand, pending disprove) is included."""
+        current = self.players[self.current_turn] if self.players else None
+        pending = self.pending_suggestion
+        state = {
+            "gameStatus": self.game_status,
+            "playerName": player.name,
+            "character": player.character,
+            "turnOrder": [dict(name=p.name, character=p.character, turn_order=p.turn_order,
+                               status=p.status, connected=p.connected) for p in self.players],
+            "positions": dict(self.game_map.character_positions),
+            "weaponPositions": dict(self.game_map.weapon_positions),
+            "hand": list(player.hand_card),
+            "currentPlayer": current.name if current else None,
+            "hasMoved": player.has_moved,
+            "hasSuggested": player.has_suggested,
+            "moveBySuggestion": player.move_by_suggestion,
+            "validMoves": [],
+            "waitingOnDisprove": pending["disprover"].name if pending else None,
+            "requestDisprove": None,
+            "winner": self.winner.name if self.winner else None,
+            "caseFile": self.card_handler.get_case_file() if self.game_status == "Finished" else None,
+        }
+        if self.game_status == "In Progress" and current is player and not player.has_moved:
+            state["validMoves"] = self.game_map.get_valid_moves(player.character)
+        if pending and pending["disprover"] is player:
+            state["requestDisprove"] = {"suggestion": pending["suggestion"],
+                                        "matchingCards": pending["matching_cards"]}
+        return state
 
     async def select_character(self, player, character):
         """Assign a unique available character (SDD selectCharacter)."""
@@ -76,6 +135,7 @@ class GameSession:
             return await self.reject(conn, "All players must select a character")
 
         self.game_map.initialize_positions()
+        self.game_map.place_weapons(WEAPONS)
         self.players.sort(key=lambda p: CHARACTERS.index(p.character))
         order = []
         for index, player in enumerate(self.players, start=1):
@@ -90,7 +150,8 @@ class GameSession:
         self.card_handler.deal_cards(self.players)
         self.game_status = "In Progress"
         self.current_turn = 0
-        await self.hub.broadcast(protocol.GAME_STARTED, turnOrder=order)
+        await self.hub.broadcast(protocol.GAME_STARTED, turnOrder=order,
+                                 weaponPositions=dict(self.game_map.weapon_positions))
         for player in self.players:
             await self.hub.send_to_player(player, protocol.DEALT_HAND,
                                           cards=player.hand_card)
@@ -144,7 +205,7 @@ class GameSession:
                 self.players[index].reset_turn_state()
                 await self.announce_turn()
                 return True
-        return False  # No active players; Phase 5 handles game completion.
+        return False  # Unreachable in practice: check_game_over() ends the game first.
 
     def can_suggest(self, player):
         """SDD §3.3.4: enter a room or be moved there by a suggestion."""
@@ -161,6 +222,7 @@ class GameSession:
             return await self.reject(conn, "Suggestion not allowed")
         room = self.game_map.get_character_location(player.character)
         self.game_map.move_character(suspect, room)
+        self.game_map.move_weapon(weapon, room)  # clients mirror this from suggestionMade
         owner = self.get_player_by_character(suspect)
         if owner is not None and owner is not player:
             owner.move_by_suggestion = True
@@ -208,6 +270,7 @@ class GameSession:
         correct = self.card_handler.check_accusation(suspect, weapon, room)
         if correct:
             self.game_status = "Finished"
+            self.winner = player
             case_file = self.card_handler.get_case_file()
             await self.hub.send_to_player(player, protocol.ACCUSATION_RESULT,
                                           correct=True, caseFile=case_file)
@@ -229,6 +292,7 @@ class GameSession:
         if self.game_status != "In Progress" or len(active) != 1:
             return False
         self.game_status = "Finished"
+        self.winner = active[0]
         await self.hub.broadcast(protocol.GAME_WON, player=active[0].name,
                                  caseFile=self.card_handler.get_case_file())
         return True

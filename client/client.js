@@ -113,8 +113,26 @@ function updatePlayer(payload) {
   players.set(name, previous);
 }
 
+// Rejoining: once a game starts, this tab remembers the player's name so a
+// refresh or dropped connection can reattach to the same seat (SRS Availability).
+const REJOIN_KEY = "clueless.rejoinName";
+const REJOIN_ATTEMPTS = 6;  // ~5 s: the server may not have noticed the old connection closing yet
+let rejoining = false, rejoinAttempts = 0;
+function storage(fn) { try { return fn(window.sessionStorage); } catch { return null; } }
+function saveRejoin(name) { storage(s => s.setItem(REJOIN_KEY, name)); }
+function clearRejoin() { storage(s => s.removeItem(REJOIN_KEY)); }
+function tryRejoin() {
+  const name = storage(s => s.getItem(REJOIN_KEY));
+  if (!name || ws.readyState !== WebSocket.OPEN) { rejoining = false; return; }
+  rejoining = true;
+  rejoinAttempts++;
+  statusEl.textContent = "rejoining game…";
+  send(MSG.JOIN_GAME, { playerName: name });
+}
+
 ws.onopen = () => {
   statusEl.textContent = "connected";
+  tryRejoin();
   renderSelection();
   renderLobby();
   renderGame();
@@ -125,6 +143,10 @@ ws.onclose = () => {
   starting = false;
   message(selectionMessage, "Connection closed. Refresh to reconnect.", true);
   message(lobbyMessage, "Connection closed. Refresh to reconnect.", true);
+  if (gameStarted && !gameFinished) {
+    gameMessage("Connection lost. Refresh the page to rejoin the game.", true);
+    addEvent("Connection to the server was lost. Refresh to rejoin.", "alert");
+  }
   renderSelection();
   renderLobby();
   renderGame();
@@ -141,7 +163,18 @@ ws.onmessage = (event) => {
     case "characterSelected": {
       updatePlayer(payload);
       const name = payload.playerName || payload.name;
-      // The skeletal server broadcasts playerJoined, then characterSelected.
+      if (rejoining && type === "playerJoined" && name === storage(s => s.getItem(REJOIN_KEY))) {
+        // The old game is gone (server restarted), so the server put us in the new lobby.
+        rejoining = false;
+        clearRejoin();
+        statusEl.textContent = "connected";
+        joinedName = name;
+        nameInput.value = name;
+        showScreen("character-screen");
+        message(selectionMessage, "The previous game has ended. Choose a character to join the new game.");
+        break;
+      }
+      // The server answers joinGame with playerJoined, then selectCharacter with characterSelected.
       // Wait for the join acknowledgment before sending the character request.
       if (pending && name === pending.name) {
         if (type === "playerJoined" && pending.stage === "join") {
@@ -164,11 +197,38 @@ ws.onmessage = (event) => {
         payload.players.forEach(updatePlayer);
       }
       break;
-    case "playerLeft":
-      players.delete(payload.playerName || payload.name);
+    case "playerLeft": {
+      const name = payload.playerName || payload.name;
+      players.delete(name);
+      const player = gamePlayers.find(p => p.name === name);
+      if (gameStarted && player) {
+        player.disconnected = true;
+        if (!gameFinished) addEvent(`${name} disconnected. They can rejoin by entering the same name.`, "alert");
+      }
+      break;
+    }
+    case "playerRejoined": {
+      const player = gamePlayers.find(p => p.name === payload.playerName);
+      if (player) player.disconnected = false;
+      if (gameStarted && payload.playerName !== joinedName) addEvent(`${payload.playerName} rejoined the game.`);
+      break;
+    }
+    case "gameState":
+      restoreGame(payload);
       break;
     case "invalidAction":
-      if (pending) {
+      if (rejoining) {
+        if (rejoinAttempts < REJOIN_ATTEMPTS) {
+          // After a refresh the server may still think our old connection is open.
+          setTimeout(tryRejoin, 1000);
+        } else {
+          rejoining = false;
+          clearRejoin();
+          statusEl.textContent = "connected";
+          showScreen("character-screen");
+          message(selectionMessage, `Could not rejoin the previous game: ${payload.reason || "not allowed"}.`, true);
+        }
+      } else if (pending) {
         pending = null;
         message(selectionMessage, payload.reason || "Action not allowed.", true);
       } else if (currentScreen === "lobby-screen") {
@@ -191,9 +251,16 @@ ws.onmessage = (event) => {
       if (!gamePlayers.length) gamePlayers = [...players.values()].map(normalizePlayer);
       // The design specifies these initial positions; later server updates override them.
       positions = new Map(Object.entries(STARTING_POSITIONS));
+      weaponPositions = new Map(Object.entries(payload.weaponPositions || {}));
+      resetChecklist();
       movedBySuggestion = false;
       currentTurnName = null;
       validMoves = [];
+      saveRejoin(joinedName);
+      $("notes").value = "";
+      storage(s => s.removeItem("clueless.notes"));
+      $("event-log").replaceChildren();
+      addEvent("Game started. Turn order: " + gamePlayers.map(p => `${p.name} (${characterName(p.character)})`).join(", ") + ".", "turn");
       gameMessage("Waiting for turn information…");
       showScreen("game-screen");
       break;
@@ -201,6 +268,10 @@ ws.onmessage = (event) => {
     case "dealtHand":
       hand = Array.isArray(payload.cards) ? payload.cards : [];
       renderHand();
+      markHand();
+      break;
+    case "chatBroadcast":
+      if (gameStarted) addEvent(`💬 ${payload.sender}: ${payload.text}`);
       break;
     case "yourTurn":
       currentTurnName = joinedName;
@@ -219,16 +290,20 @@ ws.onmessage = (event) => {
       waitingForDisprove = false;
       if (pendingGameAction === "end") pendingGameAction = null;
       gameMessage("Current turn: " + (currentTurnName || "Player"));
+      addEvent(currentTurnName === joinedName ? "It is your turn." : `It is ${currentTurnName}'s turn.`, "turn");
       break;
     case "characterMoved":
       if (payload.character && payload.location) {
         positions.set(String(payload.character).toLowerCase(), payload.location);
+        addEvent(`${characterName(String(payload.character).toLowerCase())} moved to ${placeName(payload.location)}.`);
         if (String(payload.character).toLowerCase() === selectedCharacter && pendingGameAction === "move") {
           movedThisTurn = true; movedBySuggestion = false; validMoves = []; moving = false; pendingGameAction = null;
         }
       }
       break;
     case "suggestionMade":
+      if (payload.weapon && payload.room) weaponPositions.set(payload.weapon, payload.room);
+      addEvent(`${who(payload.player)} suggested ${displayCard(String(payload.suspect).toLowerCase())} with the ${displayCard(payload.weapon)} in the ${displayCard(payload.room)}.`);
       if (playerNameOf(payload.player) !== joinedName && String(payload.suspect).toLowerCase() === selectedCharacter) movedBySuggestion = true;
       if (playerNameOf(payload.player) === joinedName) {
         suggestedThisTurn = true;
@@ -240,6 +315,7 @@ ws.onmessage = (event) => {
       }
       break;
     case "cannotDisprove":
+      addEvent(`${who(payload.player)} could not disprove the suggestion.`);
       if (waitingForDisprove) {
         const name = playerNameOf(payload.player);
         if (name && name !== joinedName) checkedDisprovers.add(name);
@@ -250,17 +326,22 @@ ws.onmessage = (event) => {
       }
       break;
     case "requestDisprove":
+      addEvent("You must choose a card to disprove the suggestion.", "private");
       openDisprove(payload);
       break;
     case "cardShown":
       gameMessage(`${playerNameOf(payload.shownBy) || "An opponent"} showed you: ${displayCard(payload.card)}.`);
+      addEvent(`🔒 ${playerNameOf(payload.shownBy) || "An opponent"} showed you: ${displayCard(payload.card)} (only you can see this).`, "private");
+      markCard(payload.card, `shown by ${playerNameOf(payload.shownBy) || "opponent"}`);
       break;
     case "suggestionDisproved":
+      addEvent(`${who(payload.disprovingPlayer)} disproved the suggestion.`);
       waitingForDisprove = false;
       if (pendingGameAction === "disprove") { pendingGameAction = null; closeDialog("disprove-dialog"); }
       break;
     case "accusationMade":
       gameMessage(`${playerNameOf(payload.player)} accused ${displayCard(payload.suspect)} with ${displayCard(payload.weapon)} in ${displayCard(payload.room)}.`);
+      addEvent(`${who(payload.player)} accused ${displayCard(payload.suspect)} with the ${displayCard(payload.weapon)} in the ${displayCard(payload.room)}!`, "alert");
       break;
     case "accusationResult": {
       pendingGameAction = null;
@@ -279,12 +360,17 @@ ws.onmessage = (event) => {
       const player = gamePlayers.find(p => p.name === name);
       if (player) player.eliminated = true;
       if (name === joinedName) eliminated = true;
+      addEvent(name === joinedName
+        ? "You made a wrong accusation and are eliminated (you still disprove suggestions)."
+        : `${name} made a wrong accusation and is eliminated (they still disprove suggestions).`, "alert");
       break;
     }
     case "gameWon":
       gameFinished = true;
       pendingGameAction = null;
+      clearRejoin();
       const winner = playerNameOf(payload.player);
+      addEvent(`🏆 ${who(winner)} won! Solution: ${(payload.caseFile || []).map(displayCard).join(", ")}.`, "turn");
       showResult(winner === joinedName ? (resultMode === "correct" ? "correct" : "winner") : "ended", payload.caseFile, winner);
       break;
   }
@@ -345,6 +431,8 @@ const ROOMS = [["Study", "Hall", "Lounge"], ["Library", "Billiard Room", "Dining
 const WEAPONS = ["Candlestick", "Knife", "Lead Pipe", "Revolver", "Rope", "Wrench"];
 const STARTING_POSITIONS = {scarlet:"Hall–Lounge", mustard:"Lounge–Dining Room", white:"Ballroom–Kitchen", green:"Conservatory–Ballroom", peacock:"Library–Conservatory", plum:"Study–Library"};
 const COLORS = {scarlet:"#b94545", mustard:"#987100", white:"#777", green:"#47875c", peacock:"#427eae", plum:"#8c61a4"};
+const WEAPON_IMAGES = {"Candlestick":"candlestick", "Knife":"knife", "Lead Pipe":"pipe", "Revolver":"revolver", "Rope":"rope", "Wrench":"wrench"};
+let weaponPositions = new Map();  // weapon -> room; set at game start, moved by suggestions
 const $ = id => document.getElementById(id);
 let gameStarted = false, gameFinished = false, eliminated = false, gamePlayers = [], currentTurnName = null;
 let positions = new Map(), validMoves = [], hand = [], moving = false, movedThisTurn = false, suggestedThisTurn = false;
@@ -354,7 +442,52 @@ const checkedDisprovers = new Set();
 let resultMode = null, resultCase = null;
 const spaces = new Map();
 function playerNameOf(p) { return typeof p === "string" ? p : p?.name || p?.playerName || null; }
-function normalizePlayer(p) { const name = playerNameOf(p); return {name, character: (p?.character || players.get(name)?.character || "").toLowerCase(), eliminated: String(p?.status || "").toLowerCase() === "eliminated"}; }
+function normalizePlayer(p) { const name = playerNameOf(p); return {name, character: (p?.character || players.get(name)?.character || "").toLowerCase(), eliminated: String(p?.status || "").toLowerCase() === "eliminated", disconnected: p?.connected === false}; }
+function who(p) { const name = playerNameOf(p); return name && name === joinedName ? "You" : name || "A player"; }
+function placeName(location) { return ROOMS.flat().includes(location) ? `the ${location}` : `the ${location} hallway`; }
+function addEvent(text, kind = "") {
+  const list = $("event-log");
+  const li = document.createElement("li");
+  li.className = kind;
+  li.textContent = text;
+  list.appendChild(li);
+  while (list.children.length > 200) list.firstChild.remove();
+  list.scrollTop = list.scrollHeight;
+}
+// Rebuild the game screen from a gameState snapshot after rejoining.
+function restoreGame(s) {
+  rejoining = false;
+  statusEl.textContent = "connected";
+  pending = null;
+  joinedName = s.playerName;
+  selectedCharacter = s.character;
+  saveRejoin(joinedName);
+  gameStarted = true;
+  gameFinished = s.gameStatus === "Finished";
+  gamePlayers = Array.isArray(s.turnOrder) ? s.turnOrder.map(normalizePlayer) : [];
+  eliminated = gamePlayers.find(p => p.name === joinedName)?.eliminated || false;
+  positions = new Map(Object.entries(s.positions || {}));
+  weaponPositions = new Map(Object.entries(s.weaponPositions || {}));
+  hand = Array.isArray(s.hand) ? s.hand : [];
+  renderHand();
+  markHand();
+  currentTurnName = s.currentPlayer;
+  movedThisTurn = !!s.hasMoved;
+  suggestedThisTurn = !!s.hasSuggested;
+  movedBySuggestion = !!s.moveBySuggestion;
+  validMoves = Array.isArray(s.validMoves) ? s.validMoves : [];
+  moving = false;
+  pendingGameAction = null;
+  waitingForDisprove = currentTurnName === joinedName && !!s.waitingOnDisprove;
+  checkedDisprovers.clear();
+  showScreen("game-screen");
+  $("event-log").replaceChildren();
+  addEvent("You rejoined the game. Earlier events are not shown.", "turn");
+  if (s.waitingOnDisprove) addEvent(`Waiting for ${who(s.waitingOnDisprove)} to disprove a suggestion.`);
+  gameMessage(currentTurnName === joinedName ? "Your turn!" : `Current turn: ${currentTurnName}`);
+  if (s.requestDisprove) openDisprove(s.requestDisprove);
+  if (gameFinished) showResult(s.winner === joinedName ? "winner" : "ended", s.caseFile, s.winner);
+}
 function displayCard(card) { return typeof card === "string" ? characterName(card) : card?.name || card?.value || JSON.stringify(card); }
 function gameMessage(text, error=false) { message($("game-message"), text, error); }
 function normalizeLocation(value) { return String(value || "").toLowerCase().replace(/[–—_-]/g," ").replace(/\s+/g," ").trim(); }
@@ -414,8 +547,18 @@ function renderGame() {
     token.ondragstart=e=>{e.dataTransfer.setData("text/plain",character); moving=true; for(const [id,s] of spaces) s.el.classList.toggle("valid",!!moveValue(id));};
     token.ondragend=()=>{moving=false;renderGame();}; space.tokens.appendChild(token);
   }
+  for (const [weapon, room] of weaponPositions) {
+    const space = spaces.get(locationKey(room)); if (!space) continue;
+    const chip = document.createElement("span");
+    chip.className = "weapon-token";
+    chip.title = weapon;
+    chip.setAttribute("role", "img");
+    chip.setAttribute("aria-label", `${weapon} in the ${room}`);
+    if (WEAPON_IMAGES[weapon]) chip.style.backgroundImage = `url("images/weapons/${WEAPON_IMAGES[weapon]}.webp")`;
+    space.tokens.appendChild(chip);
+  }
   const list=$("turn-order"); list.replaceChildren();
-  for(const player of gamePlayers) { const li=document.createElement("li"); li.textContent=`${player.name || "Player"} — ${characterName(player.character)}${player.name===joinedName?" (You)":""} · ${player.eliminated?"Eliminated":player.name===currentTurnName?"Current turn":"Waiting"}`; li.classList.toggle("current",player.name===currentTurnName); list.appendChild(li); }
+  for(const player of gamePlayers) { const li=document.createElement("li"); li.textContent=`${player.name || "Player"} — ${characterName(player.character)}${player.name===joinedName?" (You)":""} · ${player.eliminated?"Eliminated":player.name===currentTurnName?"Current turn":"Waiting"}${player.disconnected?" (disconnected)":""}`; li.classList.toggle("current",player.name===currentTurnName); li.classList.toggle("disconnected",!!player.disconnected); list.appendChild(li); }
   $("move-character").disabled=!canAct||movedThisTurn||!validMoves.length;
   $("make-suggestion").disabled=!canAct||suggestedThisTurn||!ROOMS.flat().includes(ownLocation())||!(movedThisTurn||movedBySuggestion);
   $("make-accusation").disabled=!canAct;
@@ -465,6 +608,39 @@ fillSelect("accusation-room",ROOMS.flat().map(r=>[r,r]),"Select room");
 for(const button of document.querySelectorAll("[data-close]"))button.onclick=()=>closeDialog(button.dataset.close);
 $("move-character").onclick=()=>{moving=!moving;gameMessage(moving?"Choose a highlighted destination or drag your character.":"Your turn.");renderGame();};
 $("notebook-button").onclick=()=>{$("notebook").hidden=!$("notebook").hidden;};
+// Detective notebook: one checkbox per card. `checklist` maps card -> reason
+// ("" when ticked by hand). Kept in this tab's sessionStorage so it survives a rejoin.
+const CHECKLIST_KEY = "clueless.checklist";
+let checklist = {};
+try { checklist = JSON.parse(storage(s => s.getItem(CHECKLIST_KEY)) || "{}") || {}; } catch { checklist = {}; }
+function saveChecklist() { storage(s => s.setItem(CHECKLIST_KEY, JSON.stringify(checklist))); }
+function renderChecklist() {
+  const groups = [["Suspects", cards.map(c => c.dataset.character)], ["Weapons", WEAPONS], ["Rooms", ROOMS.flat()]];
+  const root = $("checklist"); root.replaceChildren();
+  for (const [title, items] of groups) {
+    const box = document.createElement("fieldset");
+    const legend = document.createElement("legend"); legend.textContent = title; box.appendChild(legend);
+    for (const card of items) {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.type = "checkbox"; input.checked = card in checklist; input.dataset.card = card;
+      input.onchange = () => { if (input.checked) checklist[card] = ""; else delete checklist[card]; saveChecklist(); renderChecklist(); };
+      const name = document.createElement("span"); name.textContent = displayCard(card);
+      label.append(input, name);
+      if (checklist[card]) { const why = document.createElement("small"); why.textContent = checklist[card]; label.appendChild(why); }
+      label.classList.toggle("crossed", card in checklist);
+      box.appendChild(label);
+    }
+    root.appendChild(box);
+  }
+}
+function markCard(card, reason) { if (typeof card === "string") { checklist[card] = reason; saveChecklist(); renderChecklist(); } }
+function markHand() { for (const card of hand) if (typeof card === "string") checklist[card] = "your card"; saveChecklist(); renderChecklist(); }
+function resetChecklist() { checklist = {}; saveChecklist(); renderChecklist(); }
+renderChecklist();
+// Keep notebook notes across a refresh/rejoin in this tab.
+$("notes").value = storage(s => s.getItem("clueless.notes")) || "";
+$("notes").addEventListener("input", () => storage(s => s.setItem("clueless.notes", $("notes").value)));
 $("make-suggestion").onclick=()=>{$("suggestion-room").value=ownLocation()||"";openDialog("suggestion-dialog");};
 $("make-accusation").onclick=()=>openDialog("accusation-dialog");
 $("suggestion-form").onsubmit=e=>{e.preventDefault();if(!ownTurn()||pendingGameAction||waitingForDisprove||suggestedThisTurn||!(movedThisTurn||movedBySuggestion)||!ROOMS.flat().includes(ownLocation()))return;if(send(MSG.MAKE_SUGGESTION,{suspect:$("suggestion-suspect").value,weapon:$("suggestion-weapon").value})){pendingGameAction="suggestion";closeDialog("suggestion-dialog");gameMessage("Suggestion requested…");renderGame();}};

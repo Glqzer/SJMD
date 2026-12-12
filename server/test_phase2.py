@@ -78,3 +78,7 @@ class InitializationTests(unittest.IsolatedAsyncioTestCase):
                 await send(a, 'startGame')
                 await receive(a, 'invalidAction')
                 self.assertEqual(hub.game_session.card_handler.get_case_file(), solution)
+
+
+if __name__ == "__main__":
+    unittest.main()
