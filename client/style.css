@@ -261,7 +261,43 @@ button.hand-card { cursor: pointer; }
 #result-details { margin-top: 20px; }
 @media (max-width: 800px) { .game-layout { grid-template-columns: 1fr; } .game-screen { padding: 6px; } }
 
-/* So taht I can have backgrounds for the rooms */
+/* So that I can have images for the cards */
+/* Not gonna add variable zoom cuz I'm using the text from the images
+   to indicate what each card is, and don't what to cut the text off */
+.hand-card[data-card] {
+  aspect-ratio: 2 / 3;
+  background-color: #ffffff;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  font-size: 0;
+}
+
+.hand-card[data-card="scarlet" i]  { background-image: url("images/characters/scarlet.webp"); }
+.hand-card[data-card="mustard" i]  { background-image: url("images/characters/mustard.webp"); }
+.hand-card[data-card="white" i]    { background-image: url("images/characters/white.webp"); }
+.hand-card[data-card="green" i]    { background-image: url("images/characters/green.webp"); }
+.hand-card[data-card="peacock" i]  { background-image: url("images/characters/peacock.webp"); }
+.hand-card[data-card="plum" i]     { background-image: url("images/characters/plum.webp"); }
+
+.hand-card[data-card="Candlestick" i] { background-image: url("images/weapons/candlestick.webp"); }
+.hand-card[data-card="Knife" i]       { background-image: url("images/weapons/knife.webp"); }
+.hand-card[data-card="Lead Pipe" i]   { background-image: url("images/weapons/pipe.webp"); }
+.hand-card[data-card="Revolver" i]    { background-image: url("images/weapons/revolver.webp"); }
+.hand-card[data-card="Rope" i]        { background-image: url("images/weapons/rope.webp"); }
+.hand-card[data-card="Wrench" i]      { background-image: url("images/weapons/wrench.webp"); }
+
+.hand-card[data-card="Study" i]         { background-image: url("images/rooms/study.webp"); }
+.hand-card[data-card="Hall" i]          { background-image: url("images/rooms/hall.webp"); }
+.hand-card[data-card="Lounge" i]        { background-image: url("images/rooms/lounge.webp"); }
+.hand-card[data-card="Library" i]       { background-image: url("images/rooms/library.webp"); }
+.hand-card[data-card="Billiard Room" i] { background-image: url("images/rooms/billiard.webp"); }
+.hand-card[data-card="Dining Room" i]   { background-image: url("images/rooms/dining.webp"); }
+.hand-card[data-card="Conservatory" i]  { background-image: url("images/rooms/conservatory.webp"); }
+.hand-card[data-card="Ballroom" i]      { background-image: url("images/rooms/ballroom.webp"); }
+.hand-card[data-card="Kitchen" i]       { background-image: url("images/rooms/kitchen.webp"); }
+
+/* So that I can have backgrounds for the rooms */
 .board-space.room {
   background-size: var(--zoom, cover);
   background-position: center;
