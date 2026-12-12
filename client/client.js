@@ -371,6 +371,7 @@ function moveValue(id) { return validMoves.find(v => locationKey(v) === id); }
 function addSpace(id, row, col, ends=null) {
   const el = document.createElement("div");
   el.className = "board-space" + (ends ? " hallway" + (row%2===0 ? " vertical" : "") : " room");
+  if (!ends) el.dataset.room = id;
   el.style.gridRow = row; el.style.gridColumn = col;
   el.tabIndex = 0; el.setAttribute("aria-label", id); el.title = id;
   if (!ends) { const title = document.createElement("span"); title.textContent = id; el.appendChild(title); }
@@ -393,7 +394,14 @@ function buildBoard() {
 function renderHand() {
   $("hand").replaceChildren();
   if (!hand.length) { $("hand").textContent = "Waiting for cards…"; return; }
-  for (const card of hand) { const el=document.createElement("div"); el.className="hand-card"; el.textContent=displayCard(card); $("hand").appendChild(el); }
+  for (const card of hand)
+    {
+        const el = document.createElement("div");
+        el.className="hand-card";
+        el.dataset.card = typeof card === "string" ? card: (card?.value || card?.name || "");
+        el.textContent=displayCard(card);
+        $("hand").appendChild(el);
+    }
 }
 function renderGame() {
   if (!gameStarted) return;
@@ -425,7 +433,20 @@ function openDisprove(payload) {
   const suggestion=payload.suggestion; const parts=Array.isArray(suggestion)?suggestion:[suggestion?.suspect,suggestion?.weapon,suggestion?.room];
   $("suggestion-details").textContent=`Suspect: ${displayCard(parts[0])} · Weapon: ${displayCard(parts[1])} · Room: ${displayCard(parts[2])}`;
   selectedDisprove=null; const area=$("matching-cards");area.replaceChildren();
-  for(const card of Array.isArray(payload.matchingCards)?payload.matchingCards:[]) {const el=document.createElement("button");el.type="button";el.className="hand-card";el.textContent=displayCard(card);el.onclick=()=>{selectedDisprove=card;for(const child of area.children)child.classList.toggle("selected",child===el);renderGame();};area.appendChild(el);}
+  for(const card of Array.isArray(payload.matchingCards)?payload.matchingCards:[])
+    {
+        const el=document.createElement("button");
+        el.type="button";
+        el.className="hand-card";
+        el.dataset.card = typeof card === "string" ? card: (card?.value || card?.name || "");
+        el.textContent=displayCard(card);
+        el.onclick=()=>{
+            selectedDisprove=card;
+            for(const child of area.children)child.classList.toggle("selected",child===el);
+            renderGame();
+        };
+        area.appendChild(el);
+    }
   message($("disprove-message"),""); closeDialog("suggestion-dialog");closeDialog("accusation-dialog");if(currentScreen==="result-screen"&&!gameFinished)showScreen("game-screen");openDialog("disprove-dialog");
 }
 function showResult(mode, caseFile, winner) {
