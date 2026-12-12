@@ -159,6 +159,11 @@
     <button id="reveal-card" class="full-button" disabled>Reveal Selected Card</button>
     <p id="disprove-message" role="status"></p>
   </dialog>
+  <dialog id="card-shown-dialog" class="game-dialog">
+    <h2>Suggestion Disproved</h2>
+    <p id="card-shown-text"></p>
+    <button type="button" class="full-button" data-close="card-shown-dialog">OK</button>
+  </dialog>
   <dialog id="accusation-dialog" class="game-dialog">
     <form id="accusation-form"><h2>Make an Accusation</h2><p>Choose the suspect, weapon, and crime location.</p>
       <label for="accusation-suspect">Suspect</label><select id="accusation-suspect" required></select>

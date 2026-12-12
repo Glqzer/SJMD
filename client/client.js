@@ -253,7 +253,10 @@ ws.onmessage = (event) => {
       openDisprove(payload);
       break;
     case "cardShown":
-      gameMessage(`${playerNameOf(payload.shownBy) || "An opponent"} showed you: ${displayCard(payload.card)}.`);
+      const text = `${playerNameOf(payload.shownBy) || "An opponent"} showed you: ${displayCard(payload.card)}.`;
+      gameMessage(text);
+      $("card-shown-text").textContent = text;
+      openDialog("card-shown-dialog");
       break;
     case "suggestionDisproved":
       waitingForDisprove = false;
