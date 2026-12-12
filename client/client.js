@@ -371,6 +371,7 @@ function moveValue(id) { return validMoves.find(v => locationKey(v) === id); }
 function addSpace(id, row, col, ends=null) {
   const el = document.createElement("div");
   el.className = "board-space" + (ends ? " hallway" + (row%2===0 ? " vertical" : "") : " room");
+  if (!ends) el.dataset.room = id;
   el.style.gridRow = row; el.style.gridColumn = col;
   el.tabIndex = 0; el.setAttribute("aria-label", id); el.title = id;
   if (!ends) { const title = document.createElement("span"); title.textContent = id; el.appendChild(title); }

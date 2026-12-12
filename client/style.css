@@ -260,3 +260,21 @@ button.hand-card { cursor: pointer; }
 .result-icon { font-size: 68px; margin: 40px 0 20px; }
 #result-details { margin-top: 20px; }
 @media (max-width: 800px) { .game-layout { grid-template-columns: 1fr; } .game-screen { padding: 6px; } }
+
+/* So taht I can have backgrounds for the rooms */
+.board-space.room {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+}
+.board-space[data-room="Study"]         {background-image: url("images/rooms/study.webp");}
+.board-space[data-room="Hall"]          {background-image: url("images/rooms/hall.webp");}
+.board-space[data-room="Lounge"]        {background-image: url("images/rooms/lounge.webp");}
+.board-space[data-room="Library"]       {background-image: url("images/rooms/library.webp");}
+.board-space[data-room="Billiard Room"] {background-image: url("images/rooms/billiard.webp");}
+.board-space[data-room="Dining Room"]   {background-image: url("images/rooms/dining.webp");}
+.board-space[data-room="Conservatory"]  {background-image: url("images/rooms/conservatory.webp");}
+.board-space[data-room="Ballroom"]      {background-image: url("images/rooms/ballroom.webp");}
+.board-space[data-room="Kitchen"]       { background-image: url("images/rooms/kitchen.webp"); }
