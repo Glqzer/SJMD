@@ -163,7 +163,11 @@ h1 {
 }
 
 .character-icon {
-  font-size: 36px;
+  width: 100px;
+  height: 75px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 8px;
 }
 
 .character-name {
