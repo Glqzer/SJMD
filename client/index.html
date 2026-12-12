@@ -1,61 +1,159 @@
 <!doctype html>
 <html lang="en">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Clue-Less (skeletal)</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 16px; background: #f4f4f4; color: #222; }
-    h1 { margin: 0 0 8px; font-weight: 300; }
-    .row { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
-    #status { font-size: 0.9em; color: #666; }
-    #log { background: #fff; border: 1px solid #ccc; height: 420px; overflow-y: auto;
-           font-family: ui-monospace, monospace; font-size: 0.85em; padding: 8px; }
-    .out { color: #555; }
-    .private { color: #a0522d; }
-    .broadcast { color: #1d5fa8; }
-    .error { color: #b00020; }
-  </style>
+
+  <title>Clue-Less</title>
+
+  <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-  <h1>Clue-Less</h1>
+
   <div id="status">connecting…</div>
 
-  <div class="row">
-    <input id="name" placeholder="Player name">
-    <button id="join">Join game</button>
-  </div>
+  <section id="welcome-screen">
+    <h1>Clue-Less</h1>
+    <p>Online Mystery Board Game</p>
 
-  <div class="row" id="character-buttons">
-      <button type="button" data-character="scarlet">Miss Scarlet</button>
-      <button type="button" data-character="mustard">Col Mustard</button>
-      <button type="button" data-character="white">Mrs White</button>
-      <button type="button" data-character="green">Mr Green</button>
-      <button type="button" data-character="peacock">Mrs Peacock</button>
-      <button type="button" data-character="plum">Professor Plum</button>
-  </div>
+    <div class="welcome-buttons">
+      <button id="show-character-screen">
+        Join Game
+      </button>
 
-  <div class="row">
-    <button id="start-game">Start Game</button>
-  </div>
+      <button id="how-to-play">
+        How to Play
+      </button>
+    </div>
+  </section>
 
-  <!-- TODO(client): add controls that send the remaining client -> server messages:
-       selectCharacter (character dropdown), startGame, moveRequest (destination),
-       makeSuggestion (suspect, weapon), disproveResponse (card), makeAccusation
-       (suspect, weapon, room), endTurn. Plain buttons/dropdowns are fine for the
-       skeletal increment. Use the names in client.js MSG and send() to send them. -->
-
-  <!-- TODO(client): optional -- a simple 3x3 text board redrawn on characterMoved,
-       to show broadcasts driving the UI. -->
+  <section id = 'character-screen' hidden>
+    <div class = "screen-heading">
+      <h1>Clue-Less</h1>
+      <h2>Choose Your Character</h2>
+      <p>Select an available character to continue</p>
+    </div>
 
 
-  <div class="row">
-    <input id="chat" placeholder="Chat message" size="40">
-    <button id="send-chat">Send</button>
-  </div>
+    <div class="player-name-row">
+      <label for="name">Player Name:</label>
+      <input id="name" placeholder="Enter your name...">
+    </div>
 
-  <div id="log"></div>
 
+    <div id="character-buttons">
+
+      <button type="button" data-character="scarlet">
+        <span class="character-icon">👤</span>
+        <span class="character-name">Miss Scarlet</span>
+        <span class="character-status">Available</span>
+      </button>
+      <button type="button" data-character="mustard">
+        <span class="character-icon">👤</span>
+        <span class="character-name">Colonel Mustard</span>
+        <span class="character-status">Available</span>
+      </button>
+      <button type="button" data-character="white">
+        <span class="character-icon">👤</span>
+        <span class="character-name">Mrs. White</span>
+        <span class="character-status">Available</span>
+      </button>
+      <button type="button" data-character="green">
+        <span class="character-icon">👤</span>
+        <span class="character-name">Mr. Green</span>
+        <span class="character-status">Available</span>
+      </button>
+      <button type="button" data-character="peacock">
+        <span class="character-icon">👤</span>
+        <span class="character-name">Mrs. Peacock</span>
+        <span class="character-status">Available</span>
+      </button>
+      <button type="button" data-character="plum">
+        <span class="character-icon">👤</span>
+        <span class="character-name">Professor Plum</span>
+        <span class="character-status">Available</span>
+      </button>
+
+    </div>
+
+    <p id="selection-message" role="status"></p>
+    <div class="screen-footer">
+      <button id = "back-to-welcome">Back</button>
+      <button id="join" disabled>Confirm</button>
+    </div>
+
+  </section>
+
+  <section id="instructions-screen" class="content-screen" hidden>
+    <div class="screen-heading"><h1>Clue-Less</h1><h2>How to Play</h2></div>
+    <p>Find the secret suspect, weapon and room. Move into rooms and make suggestions to gather clues. Make an accusation when you are ready to solve the mystery.</p>
+    <p>An incorrect accusation prevents further turns, but you still disprove suggestions.</p>
+    <button id="instructions-back">Back</button>
+  </section>
+  <section id="lobby-screen" class="content-screen" hidden>
+    <div class="screen-heading"><h1>Clue-Less</h1><h2>Game Lobby</h2><p>Waiting for players to join…</p></div>
+    <div class="lobby-heading"><strong>Players Joined</strong><span id="player-count">0 / 6 Players</span></div>
+    <div id="lobby-players"></div>
+    <p id="lobby-message" role="status">At least two players must select characters.</p>
+    <div class="screen-footer"><button id="leave-lobby">Leave Lobby</button><button id="start-game" disabled>Start Game</button></div>
+  </section>
+  <section id="game-screen" class="game-screen" hidden>
+    <header class="game-heading"><h1>Clue-Less</h1><h2>Game Board</h2><p id="game-message" role="status">Waiting for game state…</p></header>
+    <div class="game-layout">
+      <div>
+        <div id="board" class="mansion-board" aria-label="Clue-Less game board"></div>
+        <p class="board-note">Secret passages: Study ↔ Kitchen · Lounge ↔ Conservatory</p>
+      </div>
+      <aside class="game-sidebar">
+        <div class="game-panel"><h3>Players</h3><ol id="turn-order"></ol></div>
+        <div class="game-panel"><h3>Your Cards</h3><div id="hand" class="hand-grid">Waiting for cards…</div></div>
+        <button id="notebook-button" type="button">Player Notebook</button>
+        <div id="notebook" class="game-panel" hidden><label for="notes">Your private notes</label><textarea id="notes" rows="5" placeholder="Record your clues…"></textarea></div>
+      </aside>
+      <div class="game-actions">
+        <button id="move-character" disabled>Move Character</button>
+        <button id="make-suggestion" disabled>Make Suggestion</button>
+        <button id="make-accusation" disabled>Make Accusation</button>
+        <button id="end-turn" disabled>End Turn</button>
+      </div>
+    </div>
+  </section>
+  <dialog id="suggestion-dialog" class="game-dialog">
+    <form id="suggestion-form"><h2>Make a Suggestion</h2><p>Select a suspect and weapon.</p>
+      <label for="suggestion-suspect">Suspect</label><select id="suggestion-suspect" required></select>
+      <label for="suggestion-weapon">Weapon</label><select id="suggestion-weapon" required></select>
+      <label for="suggestion-room">Current Location</label><input id="suggestion-room" readonly>
+      <div class="screen-footer"><button type="button" data-close="suggestion-dialog">Cancel</button><button type="submit">Submit Suggestion</button></div>
+    </form>
+  </dialog>
+  <dialog id="disprove-dialog" class="game-dialog">
+    <h2>Disprove Suggestion</h2><p>Another player has made a suggestion.</p>
+    <div class="game-panel"><h3>Suggestion Details</h3><div id="suggestion-details"></div></div>
+    <p>Select one matching card to reveal.</p><div id="matching-cards" class="hand-grid"></div>
+    <button id="reveal-card" class="full-button" disabled>Reveal Selected Card</button>
+    <p id="disprove-message" role="status"></p>
+  </dialog>
+  <dialog id="accusation-dialog" class="game-dialog">
+    <form id="accusation-form"><h2>Make an Accusation</h2><p>Choose the suspect, weapon, and crime location.</p>
+      <label for="accusation-suspect">Suspect</label><select id="accusation-suspect" required></select>
+      <label for="accusation-weapon">Weapon</label><select id="accusation-weapon" required></select>
+      <label for="accusation-room">Room</label><select id="accusation-room" required></select>
+      <p class="accusation-warning">⚠ An incorrect accusation prevents you from taking further turns. You must still disprove suggestions.</p>
+      <div class="screen-footer"><button type="button" data-close="accusation-dialog">Cancel</button><button type="submit">Submit Accusation</button></div>
+    </form>
+  </dialog>
+  <section id="result-screen" class="content-screen result-screen" hidden>
+    <div class="screen-heading"><h1>Clue-Less</h1><p>Online Mystery Board Game</p></div>
+    <div id="result-icon" class="result-icon" aria-hidden="true"></div><h2 id="result-title"></h2><p id="result-text"></p>
+    <button id="result-button">View Game</button><div id="result-details" class="game-panel" hidden></div>
+  </section>
+  <details id="debug-panel">
+    <summary>Developer Tools</summary>
+    <div class="row"><input id="chat" placeholder="Chat message" size="40"><button id="send-chat">Send</button></div>
+    <div id="log"></div>
+  </details>
   <script src="client.js"></script>
 </body>
 </html>

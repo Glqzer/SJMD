@@ -9,7 +9,6 @@ Run:  .venv/bin/python server/main.py   then open http://localhost:8765
 
 import asyncio
 import logging
-from dataclasses import dataclass
 from http import HTTPStatus
 from pathlib import Path
 
@@ -17,8 +16,7 @@ from websockets.asyncio.server import serve
 from websockets.datastructures import Headers
 from websockets.http11 import Response
 
-import protocol
-from handlers import HANDLERS
+from hub import Hub
 
 HOST = "0.0.0.0"
 PORT = 8765
@@ -26,61 +24,10 @@ CLIENT_DIR = Path(__file__).resolve().parent.parent / "client"
 STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/client.js": ("client.js", "text/javascript; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
 }
 
 log = logging.getLogger("clueless")
-
-
-@dataclass
-class Player:
-    name: str = ""
-    character: str | None = None
-    turn_order: int = None
-    # TODO(server): add status (active/eliminated) and moved_by_suggestion (SRS §2.3)
-    #   when the minimal increment needs them.
-
-
-class Hub:
-    """Tracks connected players and implements the two delivery paths in the SRS:
-    server -> specific client (send) and server -> all clients (broadcast)."""
-
-    def __init__(self):
-        self.players = {}  # connection -> Player
-        # TODO(server): game-level state (turn order, pending suggestion, ...) goes here
-        #   for now; move it into a separate game/ module in the minimal increment.
-
-    def label(self, conn):
-        return self.players[conn].name or f"conn-{id(conn) % 10000}"
-
-    async def send(self, conn, msg_type, **payload):
-        log.info("SEND  -> %-12s %s %s", self.label(conn), msg_type, payload)
-        await conn.send(protocol.encode(msg_type, **payload))
-
-    async def broadcast(self, msg_type, **payload):
-        log.info("BCAST -> ALL(%d)      %s %s", len(self.players), msg_type, payload)
-        raw = protocol.encode(msg_type, **payload)
-        await asyncio.gather(*(c.send(raw) for c in self.players), return_exceptions=True)
-
-    async def handle(self, conn):
-        self.players[conn] = Player()
-        log.info("CONNECT %s", self.label(conn))
-        try:
-            async for raw in conn:
-                try:
-                    msg_type, payload = protocol.decode(raw)
-                except ValueError as e:
-                    await self.send(conn, protocol.INVALID_ACTION, reason=f"bad message: {e}")
-                    continue
-                log.info("RECV  <- %-12s %s %s", self.label(conn), msg_type, payload)
-                handler = HANDLERS.get(msg_type)
-                if handler is None:
-                    await self.send(conn, protocol.INVALID_ACTION, reason=f"unknown type {msg_type}")
-                else:
-                    await handler(self, conn, payload)
-        finally:
-            log.info("DISCONNECT %s", self.label(conn))
-            del self.players[conn]
-            # TODO(server): broadcast playerLeft once it is added to the SRS/protocol.
 
 
 def serve_static(connection, request):
