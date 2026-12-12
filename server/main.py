@@ -9,6 +9,7 @@ Run:  .venv/bin/python server/main.py   then open http://localhost:8765
 
 import asyncio
 import logging
+import mimetypes
 from http import HTTPStatus
 from pathlib import Path
 
@@ -39,6 +40,22 @@ def serve_static(connection, request):
         return connection.respond(HTTPStatus.NOT_FOUND, "Not found\n")
     filename, content_type = entry
     body = (CLIENT_DIR / filename).read_bytes()
+    headers = Headers([("Content-Type", content_type), ("Content-Length", str(len(body)))])
+    return Response(HTTPStatus.OK.value, "OK", headers, body)
+
+
+def serve_static(connection, request):
+    if request.path == "/ws":
+        return None
+    elif request.path == "/":
+        path = "/index.html"
+    else:
+        path = request.path
+        
+    filename = CLIENT_DIR / path.lstrip("/")
+    content_type, _ = mimetypes.guess_type(filename)
+    body = filename.read_bytes()
+
     headers = Headers([("Content-Type", content_type), ("Content-Length", str(len(body)))])
     return Response(HTTPStatus.OK.value, "OK", headers, body)
 
