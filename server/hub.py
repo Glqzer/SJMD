@@ -1,6 +1,8 @@
 """WebSocket connections and message delivery (SDD §3.1)."""
 import asyncio
 import logging
+from websockets.exceptions import ConnectionClosed
+
 import protocol
 from handlers import HANDLERS
 from game_session import GameSession
@@ -31,8 +33,13 @@ class Hub:
 
     async def send(self, conn, msg_type, **payload):
         log.info("SEND  -> %-12s %s %s", self.label(conn), msg_type,
-                 "[private cards]" if msg_type == protocol.DEALT_HAND else payload)
-        await conn.send(protocol.encode(msg_type, **payload))
+                 "[private cards]" if msg_type in (protocol.DEALT_HAND, protocol.GAME_STATE) else payload)
+        try:
+            await conn.send(protocol.encode(msg_type, **payload))
+        except ConnectionClosed:
+            # The recipient just dropped; their own handler cleans up. Never let
+            # this abort the action of the player whose message we are handling.
+            log.info("SEND  -> %-12s failed: connection closed", self.label(conn))
 
     async def broadcast(self, msg_type, **payload):
         log.info("BCAST -> ALL(%d)      %s %s", len(self.players), msg_type, payload)
@@ -45,7 +52,7 @@ class Hub:
         try:
             # A new browser needs the players who joined before it connected.
             async with self.action_lock:
-                await self.send(conn, "lobbyState", players=[
+                await self.send(conn, protocol.LOBBY_STATE, players=[
                     {"playerName": p.name, "character": p.character}
                     for p in self.players.values() if p.name
                 ])
@@ -62,19 +69,20 @@ class Hub:
                 else:
                     async with self.action_lock:
                         await handler(self, conn, payload)
+        except ConnectionClosed:
+            # A browser closed without a clean goodbye (tab killed, network
+            # dropped). Normal for a game; cleanup happens below.
+            pass
         finally:
             log.info("DISCONNECT %s", self.label(conn))
             async with self.action_lock:
                 player = self.players.pop(conn)
-                # This movement-only milestone does not implement reconnection.
-                # End the session safely if a participant disconnects mid-game.
-                player.connected = False
-                if player in self.game_session.players and self.game_session.game_status == "In Progress":
-                    self.game_session.game_status = "Finished"
-                if self.game_session.game_status == "Waiting" and player in self.game_session.players:
-                    self.game_session.players.remove(player)
-                if player.name:
-                    await self.broadcast("playerLeft", playerName=player.name)
+                if player in self.game_session.players:
+                    # Mid-game the player keeps their seat and can rejoin by name.
+                    await self.game_session.handle_disconnect(player)
+                elif player.name:
+                    await self.broadcast(protocol.PLAYER_LEFT, playerName=player.name)
                 if not any(p.name for p in self.players.values()):
+                    # Everyone has left: start a fresh game for the next visitors.
                     self.game_session = GameSession(self)
 

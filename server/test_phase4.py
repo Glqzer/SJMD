@@ -55,3 +55,7 @@ class SuggestionTests(unittest.IsolatedAsyncioTestCase):
         await s.move_player(self.b,'Dining Room'); await s.end_turn(self.b)
         await s.move_player(self.c,'Study'); await s.end_turn(self.c)
         self.assertFalse(s.can_suggest(self.p[0]))
+
+
+if __name__ == "__main__":
+    unittest.main()

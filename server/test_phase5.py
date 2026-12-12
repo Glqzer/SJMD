@@ -53,3 +53,7 @@ class AccusationTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await self.s.make_accusation(self.a,'white','Rope','Kitchen'))
         self.assertEqual(self.p[0].status,'Active')
         self.h.broadcast.assert_not_awaited()
+
+
+if __name__ == "__main__":
+    unittest.main()

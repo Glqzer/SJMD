@@ -314,3 +314,24 @@ button.hand-card { cursor: pointer; }
 .board-space[data-room="Conservatory"]  {background-image: url("images/rooms/conservatory.webp"); --zoom: 110%;}
 .board-space[data-room="Ballroom"]      {background-image: url("images/rooms/ballroom.webp");     --zoom: 110%;}
 .board-space[data-room="Kitchen"]       {background-image: url("images/rooms/kitchen.webp");      --zoom: 110%;}
+
+/* Game log: every public game event, plus this player's private ones. */
+.event-log { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; font-size: 0.9rem; }
+.event-log li { padding: 5px 0; border-bottom: 1px solid #eee; overflow-wrap: anywhere; }
+.event-log li:last-child { border-bottom: none; }
+.event-log .private { color: #7a4b00; font-weight: 600; }
+.event-log .alert { color: #a33; font-weight: 600; }
+.event-log .turn { color: #28653d; font-weight: 600; }
+#turn-order .disconnected { color: #888; font-style: italic; }
+
+/* Weapons on the board: a round crop of each weapon card's centre artwork. */
+.weapon-token { display: inline-block; width: 24px; height: 24px; border: 1px solid #555; border-radius: 50%; background-color: #f6efe2; background-size: 190% auto; background-position: center 52%; background-repeat: no-repeat; box-shadow: 0 0 0 1px #fff; }
+
+/* Detective notebook checklist */
+.notebook-hint { margin: 0 0 10px; font-size: 0.85rem; color: #666; }
+.checklist { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.checklist fieldset { margin: 0; border: 1px solid #ddd; border-radius: 8px; padding: 6px 10px 8px; }
+.checklist legend { font-weight: 700; font-size: 0.9rem; padding: 0 4px; }
+.checklist label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 0; font-size: 0.9rem; cursor: pointer; }
+.checklist label.crossed span { text-decoration: line-through; color: #888; }
+.checklist small { flex-basis: 100%; margin-left: 22px; color: #7a4b00; font-size: 0.75rem; }

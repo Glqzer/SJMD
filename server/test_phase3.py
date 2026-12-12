@@ -63,3 +63,7 @@ class TurnRulesTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(await s.move_player(self.a,'Lounge–Dining Room'))
         self.assertTrue(await s.move_player(self.a,'Hall–Lounge'))
         self.assertTrue(await s.end_turn(self.a))
+
+
+if __name__ == "__main__":
+    unittest.main()

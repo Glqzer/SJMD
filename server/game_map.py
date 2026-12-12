@@ -1,4 +1,5 @@
 """Board layout and movement rules (SDD section 3.4)."""
+import random
 
 ROOM_ROWS = (
     ("Study", "Hall", "Lounge"),
@@ -40,6 +41,16 @@ class GameMap:
 
     def initialize_positions(self):
         self.character_positions = self.starting_positions.copy()
+        self.weapon_positions = {}
+
+    def place_weapons(self, weapons, rng=random):
+        """Put each weapon in a different random room at game start (optional
+        feature from the Clue-Less spec: show weapons on the board)."""
+        self.weapon_positions = dict(zip(weapons, rng.sample(self.rooms, len(weapons))))
+
+    def move_weapon(self, weapon, room):
+        """A suggestion brings the named weapon into the suggester's room."""
+        self.weapon_positions[weapon] = room
 
     def get_character_location(self, character):
         return self.character_positions.get(character)
