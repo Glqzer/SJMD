@@ -57,6 +57,8 @@ function showScreen(screenId) {
   for (const id of ["welcome-screen", "character-screen", "instructions-screen", "lobby-screen", "game-screen", "result-screen"]) {
     document.getElementById(id).hidden = id !== screenId;
   }
+  // Each screen starts at the top; otherwise the board can open half scrolled off-screen.
+  if (screenId !== currentScreen) window.scrollTo(0, 0);
   currentScreen = screenId;
 }
 

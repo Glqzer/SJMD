@@ -69,6 +69,10 @@ class Hub:
                 else:
                     async with self.action_lock:
                         await handler(self, conn, payload)
+        except ConnectionClosed:
+            # A browser closed without a clean goodbye (tab killed, network
+            # dropped). Normal for a game; cleanup happens below.
+            pass
         finally:
             log.info("DISCONNECT %s", self.label(conn))
             async with self.action_lock:
