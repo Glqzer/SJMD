@@ -23,42 +23,147 @@ h1 {
 }
 
 /* Welcome Screen */
+body:has(#welcome-screen:not([hidden])) {
+  background: #070b13;
+}
+
+body:has(#welcome-screen:not([hidden])) #debug-panel summary {
+  color: #aabbd3;
+}
+
+body:has(#welcome-screen:not([hidden])) #status {
+  box-sizing: border-box;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 12px 4px;
+  color: #aabbd3;
+}
+
 #welcome-screen {
-  max-width: 600px;
-  margin: 120px auto;
-  text-align: center;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 72px);
+  max-width: 1120px;
+  min-height: min(680px, calc(100svh - 90px));
+  margin: 12px auto 0;
+  padding: clamp(24px, 6vw, 92px);
+  border: 1px solid #2c4564;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 78% 42%, #173a65, transparent 53%),
+    linear-gradient(135deg, #111d31, #080e19 70%);
+  color: #eff6ff;
 }
 
-#welcome-screen h1 {
-  font-size: 56px;
-  font-weight: 600;
-  margin-bottom: 12px;
+.welcome-category {
+  margin: 0 0 14px;
+  color: #9bcaff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
 }
 
-#welcome-screen p {
-  font-size: 18px;
-  color: #666;
+#welcome-title {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: clamp(3rem, 7.25vw, 6.75rem);
+  font-weight: 500;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.welcome-description {
+  max-width: 33ch;
+  margin: 24px 0 0;
+  color: #c5d5eb;
+  font-size: clamp(1rem, 2vw, 1.2rem);
+  line-height: 1.65;
 }
 
 .welcome-buttons {
   display: flex;
-  flex-direction: column;
-  gap: 16px;
-  max-width: 280px;
-  margin: 32px auto;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
 }
 
 .welcome-buttons button {
-  padding: 14px;
-  font-size: 18px;
-  border: 1px solid #555;
-  border-radius: 8px;
-  background: white;
+  min-height: 48px;
+  padding: 12px 22px;
+  border: 1px solid #5d7fa9;
+  border-radius: 6px;
+  background: #101d31;
+  color: #eff6ff;
+  font: 650 1rem system-ui, sans-serif;
   cursor: pointer;
 }
 
+.welcome-buttons #show-character-screen {
+  border-color: #9bcaff;
+  background: #9bcaff;
+  color: #081628;
+}
+
 .welcome-buttons button:hover {
-  background: #e2e2e2;
+  background: #233d60;
+}
+
+.welcome-buttons #show-character-screen:hover {
+  background: #c1dfff;
+}
+
+.welcome-buttons button:focus-visible {
+  outline: 2px solid #edf7ff;
+  outline-offset: 4px;
+}
+
+.welcome-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: min(100%, 340px);
+  justify-self: center;
+  border: 1px solid #5b7fa8;
+  border-radius: 50%;
+  background: radial-gradient(circle, #376298 0%, #132847 65%, #090f1d 100%);
+  box-shadow: inset 0 0 0 12px #182e4d, inset 0 0 0 13px #577da9;
+}
+
+.welcome-lock {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 63%;
+  aspect-ratio: 1;
+  border: 1px solid #b2d6ff;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 45deg, #658eb9 0deg 45deg, #a9c9eb 45deg 90deg);
+  box-shadow: inset 0 0 0 7px #52749d, 0 12px 30px #070c17;
+}
+
+.welcome-keyhole {
+  width: 29%;
+  height: 43%;
+  background: #0a1425;
+  clip-path: polygon(50% 0, 76% 6%, 92% 19%, 96% 36%, 85% 52%,
+    70% 59%, 84% 100%, 16% 100%, 30% 59%, 15% 52%, 4% 36%,
+    8% 19%, 24% 6%);
+}
+
+@media (max-width: 650px) {
+  #welcome-screen {
+    grid-template-columns: 1fr;
+    gap: 28px;
+    min-height: auto;
+  }
+
+  .welcome-art {
+    grid-row: 1;
+    width: min(42vw, 155px);
+    justify-self: start;
+  }
 }
 
 /* Existing Layout */
@@ -212,7 +317,6 @@ button:focus-visible, input:focus-visible { outline: 3px solid #2677c8; outline-
   #character-screen, .content-screen { padding: 12px; margin: 20px auto; }
   .player-name-row { flex-direction: column; align-items: stretch; gap: 8px; }
   #lobby-players { grid-template-columns: 1fr; }
-  #welcome-screen { margin: 70px auto; }
 }
 
 /* Main game board and gameplay dialogs */
@@ -335,3 +439,650 @@ button.hand-card { cursor: pointer; }
 .checklist label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 2px 0; font-size: 0.9rem; cursor: pointer; }
 .checklist label.crossed span { text-decoration: line-through; color: #888; }
 .checklist small { flex-basis: 100%; margin-left: 22px; color: #7a4b00; font-size: 0.75rem; }
+
+/* Clue-Less character selection theme */
+body:has(#character-screen:not([hidden])) {
+  background: #070b13;
+}
+
+body:has(#character-screen:not([hidden])) :is(#status, #debug-panel summary) {
+  color: #aabbd3;
+}
+
+#character-screen {
+  box-sizing: border-box;
+  width: min(100%, 1000px);
+  margin: 12px auto 0;
+  padding: clamp(18px, 4vw, 48px);
+  border: 1px solid #2c4564;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 78% 0%, #173a65, transparent 60%),
+    linear-gradient(135deg, #111d31, #080e19 75%);
+  color: #eff6ff;
+}
+
+#character-screen .screen-heading h1 {
+  font: 500 clamp(2.4rem, 6vw, 4rem)/1 Georgia, serif;
+  letter-spacing: -0.05em;
+}
+
+#character-screen .screen-heading h2 {
+  margin-top: 14px;
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+}
+
+#character-screen .screen-heading p,
+#character-screen #selection-message {
+  color: #c5d5eb;
+}
+
+#character-screen #selection-message.error {
+  color: #ffb8bd;
+}
+
+#character-screen #name {
+  background: #0b1525;
+  border-color: #5d7fa9;
+  color: #eff6ff;
+}
+
+#character-screen #name::placeholder {
+  color: #aabbd3;
+}
+
+#character-screen #character-buttons {
+  gap: clamp(8px, 2vw, 16px);
+}
+
+#character-screen #character-buttons button {
+  min-height: 146px;
+  min-width: 0;
+  padding: 12px 8px;
+  border-color: #45658a;
+  border-radius: 12px;
+  background: linear-gradient(155deg, #182e4d, #0b1627 80%);
+  color: #eff6ff;
+}
+
+#character-screen #character-buttons button:hover:not(:disabled) {
+  background: #233d60;
+  border-color: #9bcaff;
+}
+
+#character-screen #character-buttons button.selected {
+  border-color: #9bcaff;
+  background: #193655;
+  box-shadow: inset 0 0 0 1px #9bcaff;
+}
+
+#character-screen #character-buttons button:disabled {
+  background: #111a29;
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+#character-screen .character-icon {
+  width: 100%;
+  height: clamp(120px, 19vw, 170px);
+  object-fit: contain;
+  margin: 0 auto 2px;
+}
+
+#character-screen .character-name {
+  overflow-wrap: anywhere;
+}
+
+#character-screen .character-status {
+  color: #aabbd3;
+}
+
+#character-screen #character-buttons button.selected .character-status {
+  color: #c1dfff;
+}
+
+#character-screen .screen-footer button {
+  min-width: 0;
+  padding-inline: clamp(14px, 3vw, 24px);
+  border-color: #5d7fa9;
+  background: #101d31;
+  color: #eff6ff;
+}
+
+#character-screen .screen-footer button:hover:not(:disabled) {
+  background: #233d60;
+}
+
+#character-screen .screen-footer #join:not(:disabled) {
+  border-color: #9bcaff;
+  background: #9bcaff;
+  color: #081628;
+}
+
+#character-screen .screen-footer #join:hover:not(:disabled) {
+  background: #c1dfff;
+}
+
+#character-screen :is(button, input):focus-visible {
+  outline-color: #edf7ff;
+}
+
+/* Clue-Less lobby theme */
+body:has(#lobby-screen:not([hidden])) {
+  background: #070b13;
+}
+
+body:has(#lobby-screen:not([hidden])) :is(#status, #debug-panel summary) {
+  color: #aabbd3;
+}
+
+#lobby-screen {
+  width: min(100%, 1000px);
+  margin: 12px auto 0;
+  padding: clamp(18px, 4vw, 48px);
+  border: 1px solid #2c4564;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 78% 0%, #173a65, transparent 60%),
+    linear-gradient(135deg, #111d31, #080e19 75%);
+  color: #eff6ff;
+}
+
+#lobby-screen .screen-heading h1 {
+  font: 500 clamp(2.4rem, 6vw, 4rem)/1 Georgia, serif;
+  letter-spacing: -0.05em;
+}
+
+#lobby-screen .screen-heading h2 {
+  margin-top: 14px;
+  font-size: clamp(1.25rem, 3vw, 1.65rem);
+}
+
+#lobby-screen .screen-heading p,
+#lobby-screen #lobby-message {
+  color: #c5d5eb;
+}
+
+#lobby-screen #lobby-message.error {
+  color: #ffb8bd;
+}
+
+#lobby-screen .lobby-heading {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#lobby-screen #player-count {
+  padding: 5px 10px;
+  border: 1px solid #45658a;
+  border-radius: 999px;
+  background: #132847;
+  color: #c1dfff;
+  font-size: 0.875rem;
+}
+
+#lobby-screen .lobby-player {
+  min-height: 88px;
+  border-color: #5b7fa8;
+  border-radius: 12px;
+  background: linear-gradient(155deg, #182e4d, #0b1627 85%);
+  color: #eff6ff;
+}
+
+#lobby-screen .lobby-player p {
+  color: #c5d5eb;
+}
+
+#lobby-screen .lobby-player.empty {
+  border-style: dashed;
+  border-color: #45658a;
+  background: #0b1525;
+  color: #aabbd3;
+}
+
+#lobby-screen .lobby-player.empty p {
+  color: #aabbd3;
+}
+
+#lobby-screen .screen-footer button {
+  min-width: 0;
+  padding-inline: clamp(12px, 3vw, 24px);
+  border-color: #5d7fa9;
+  background: #101d31;
+  color: #eff6ff;
+}
+
+#lobby-screen .screen-footer button:hover:not(:disabled) {
+  background: #233d60;
+}
+
+#lobby-screen #start-game:not(:disabled) {
+  border-color: #9bcaff;
+  background: #9bcaff;
+  color: #081628;
+}
+
+#lobby-screen #start-game:hover:not(:disabled) {
+  background: #c1dfff;
+}
+
+#lobby-screen button:focus-visible {
+  outline-color: #edf7ff;
+}
+
+/* Clue-Less game board theme */
+body:has(#game-screen:not([hidden])) {
+  background: #070b13;
+}
+
+body:has(#game-screen:not([hidden])) :is(#status, #debug-panel summary) {
+  color: #aabbd3;
+}
+
+#game-screen {
+  padding: clamp(12px, 3vw, 36px);
+  border: 1px solid #2c4564;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 78% 0%, #173a65, transparent 58%),
+    linear-gradient(135deg, #111d31, #080e19 75%);
+  color: #eff6ff;
+}
+
+#game-screen .game-heading h1 {
+  font: 500 clamp(2.4rem, 5vw, 4rem)/1 Georgia, serif;
+  letter-spacing: -0.05em;
+}
+
+#game-screen .game-heading h2 {
+  margin-top: 12px;
+}
+
+#game-screen :is(#game-message, .board-note, .notebook-hint, #turn-order .disconnected) {
+  color: #c5d5eb;
+}
+
+#game-screen #game-message.error {
+  color: #ffb8bd;
+}
+
+#game-screen .mansion-board {
+  padding: clamp(5px, 1vw, 12px);
+  border: 1px solid #45658a;
+  border-radius: 12px;
+  background: #080e19;
+}
+
+#game-screen .board-space.room {
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid #5b7fa8;
+  border-radius: 6px;
+  background-color: #132847;
+}
+
+#game-screen .board-space.room::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: linear-gradient(#070e1a12, #070e1a35);
+  content: "";
+}
+
+#game-screen .board-space.room > span {
+  max-width: 100%;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: #070e1aed;
+  color: #eff6ff;
+  font-size: clamp(0.75rem, 1.65vw, 1.2rem);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+  text-shadow: none;
+}
+
+#game-screen .board-space.hallway {
+  border-color: #5b7fa8;
+  background: #233d60;
+}
+
+#game-screen .board-space.valid {
+  z-index: 2;
+  outline: 2px solid #9bcaff;
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 2px #10223b;
+}
+
+#game-screen .board-space.hallway.valid {
+  background: #3f6896;
+}
+
+#game-screen .board-space.room.valid::before {
+  background: linear-gradient(#102c5014, #102c5038);
+}
+
+#game-screen .passage-lines path {
+  stroke: #7399c2;
+}
+
+#game-screen .token.own {
+  outline-color: #edf7ff;
+}
+
+#game-screen .game-panel {
+  border-color: #45658a;
+  background: #0e1b2e;
+}
+
+#game-screen :is(#turn-order .current, .event-log .turn) {
+  color: #9bcaff;
+}
+
+#game-screen .event-log li {
+  border-bottom-color: #2c4564;
+}
+
+#game-screen :is(.event-log .private, .checklist small) {
+  color: #f7cf8c;
+}
+
+#game-screen .event-log .alert {
+  color: #ffb8bd;
+}
+
+#game-screen .hand-card {
+  border-color: #5b7fa8;
+  background-color: #142742;
+  color: #eff6ff;
+}
+
+#game-screen .checklist fieldset {
+  border-color: #45658a;
+}
+
+#game-screen .checklist label.crossed span {
+  color: #aabbd3;
+}
+
+#game-screen #notes {
+  padding: 8px;
+  border: 1px solid #5d7fa9;
+  border-radius: 6px;
+  background: #080e19;
+  color: #eff6ff;
+}
+
+#game-screen #notes::placeholder {
+  color: #aabbd3;
+}
+
+#game-screen :is(.game-actions button, #notebook-button) {
+  border-color: #5d7fa9;
+  background: #101d31;
+  color: #eff6ff;
+}
+
+#game-screen :is(.game-actions button, #notebook-button):hover:not(:disabled) {
+  background: #233d60;
+}
+
+#game-screen #move-character:not(:disabled) {
+  border-color: #9bcaff;
+  background: #9bcaff;
+  color: #081628;
+}
+
+#game-screen #move-character:hover:not(:disabled) {
+  background: #c1dfff;
+}
+
+#game-screen :is(button, textarea, .board-space):focus-visible {
+  outline: 2px solid #edf7ff;
+  outline-offset: 3px;
+}
+
+@media (max-width: 800px) {
+  #game-screen .game-actions {
+    grid-row: 2;
+  }
+}
+
+/* Clue-Less suggestion and accusation theme */
+:is(#suggestion-dialog, #accusation-dialog) {
+  --dialog-accent: #9bcaff;
+  --dialog-accent-hover: #c1dfff;
+  width: min(540px, calc(100% - 24px));
+  max-height: 90vh;
+  max-height: 90dvh;
+  padding: clamp(16px, 5vw, 32px);
+  border: 1px solid #5b7fa8;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 85% 0%, #173a65, transparent 62%),
+    linear-gradient(150deg, #111d31, #080e19 78%);
+  box-shadow: 0 24px 72px #030710bf;
+  color-scheme: dark;
+  color: #eff6ff;
+}
+
+#accusation-dialog {
+  --dialog-accent: #f7cf8c;
+  --dialog-accent-hover: #ffe2af;
+}
+
+:is(#suggestion-dialog, #accusation-dialog)::backdrop {
+  background: rgb(3 7 16 / 35%);
+  backdrop-filter: none;
+}
+
+:is(#suggestion-dialog, #accusation-dialog) h2 {
+  margin-bottom: 8px;
+  font: 500 clamp(1.65rem, 5vw, 2.5rem)/1.12 Georgia, serif;
+  letter-spacing: -0.035em;
+}
+
+:is(#suggestion-dialog, #accusation-dialog) form > p {
+  margin: 0;
+  color: #c5d5eb;
+  line-height: 1.55;
+}
+
+:is(#suggestion-dialog, #accusation-dialog) :is(select, input) {
+  min-height: 46px;
+  border-color: #5d7fa9;
+  border-radius: 8px;
+  background: #0b1525;
+  color: #eff6ff;
+}
+
+#suggestion-dialog #suggestion-room {
+  background: #182e4d;
+  color: #c1dfff;
+}
+
+#accusation-dialog .accusation-warning {
+  margin-top: 18px;
+  padding: 12px;
+  border-color: #a7804f;
+  background: #322719;
+  color: #ffe2af;
+}
+
+:is(#suggestion-dialog, #accusation-dialog) .screen-footer button {
+  min-width: 0;
+  padding-inline: 12px;
+  overflow-wrap: anywhere;
+  border-color: #5d7fa9;
+  background: #101d31;
+  color: #eff6ff;
+}
+
+:is(#suggestion-dialog, #accusation-dialog) .screen-footer button:hover {
+  background: #233d60;
+}
+
+:is(#suggestion-dialog, #accusation-dialog) .screen-footer button[type="submit"] {
+  flex: 1.6;
+  border-color: var(--dialog-accent);
+  background: var(--dialog-accent);
+  color: #081628;
+  font-weight: 700;
+}
+
+:is(#suggestion-dialog, #accusation-dialog) .screen-footer button[type="submit"]:hover {
+  background: var(--dialog-accent-hover);
+}
+
+:is(#suggestion-dialog, #accusation-dialog) :is(select, input, button):focus-visible {
+  outline-color: #edf7ff;
+}
+
+/* Drag from the title while keeping the form controls available. */
+.dialog-drag-handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.dialog-drag-handle.dragging {
+  cursor: grabbing;
+}
+
+/* Clue-Less instructions and results theme */
+body:has(:is(#instructions-screen, #result-screen):not([hidden])) {
+  background: #070b13;
+}
+
+body:has(:is(#instructions-screen, #result-screen):not([hidden])) :is(#status, #debug-panel summary) {
+  color: #aabbd3;
+}
+
+:is(#instructions-screen, #result-screen) {
+  width: min(100%, 800px);
+  margin: 12px auto 0;
+  padding: clamp(20px, 5vw, 48px);
+  border: 1px solid #2c4564;
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 78% 0%, #173a65, transparent 60%),
+    linear-gradient(135deg, #111d31, #080e19 75%);
+  color: #eff6ff;
+}
+
+:is(#instructions-screen, #result-screen) .screen-heading h1 {
+  font: 500 clamp(2.4rem, 6vw, 4rem)/1 Georgia, serif;
+  letter-spacing: -0.05em;
+}
+
+:is(#instructions-screen, #result-screen) p {
+  color: #c5d5eb;
+  line-height: 1.55;
+}
+
+#instructions-screen .instructions-steps {
+  display: grid;
+  gap: 12px;
+  padding-left: 0;
+  list-style: none;
+  counter-reset: instruction;
+}
+
+#instructions-screen .instructions-steps li {
+  position: relative;
+  padding: 14px 14px 14px 54px;
+  border: 1px solid #45658a;
+  border-radius: 10px;
+  background: #0e1b2e;
+  counter-increment: instruction;
+}
+
+#instructions-screen .instructions-steps li::before {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #183655;
+  color: #c1dfff;
+  font-weight: 700;
+  content: counter(instruction);
+}
+
+#instructions-screen .instructions-steps h3,
+#instructions-screen .instructions-steps p {
+  margin: 0;
+}
+
+#instructions-screen .instructions-warning {
+  padding: 12px;
+  border: 1px solid #a7804f;
+  border-radius: 8px;
+  background: #322719;
+  color: #ffe2af;
+}
+
+:is(#instructions-back, #result-button) {
+  min-height: 46px;
+  border-color: #9bcaff;
+  background: #9bcaff;
+  color: #081628;
+  font-weight: 700;
+}
+
+:is(#instructions-back, #result-button):hover {
+  background: #c1dfff;
+}
+
+:is(#instructions-back, #result-button):focus-visible {
+  outline-color: #edf7ff;
+}
+
+#result-screen .result-icon {
+  display: grid;
+  place-items: center;
+  width: 90px;
+  height: 90px;
+  margin: 24px auto 12px;
+  border: 1px solid #5b7fa8;
+  border-radius: 50%;
+  background: #132847;
+  font-size: 44px;
+}
+
+#result-screen #result-title {
+  margin: 0;
+  font: 500 clamp(2rem, 6vw, 3.6rem)/1.12 Georgia, serif;
+}
+
+#result-screen #result-details {
+  border-color: #45658a;
+  background: #0e1b2e;
+}
+
+/* Reveal the case-file cards below Game Results. */
+#result-details .result-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  justify-content: center;
+  gap: 14px;
+  max-width: 510px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+#result-details .result-card-grid li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#result-details .result-card-grid .hand-card {
+  width: min(100%, 128px);
+  padding: 0;
+  border-color: #5b7fa8;
+  background-color: #142742;
+}
