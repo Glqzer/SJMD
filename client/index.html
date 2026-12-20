@@ -14,18 +14,22 @@
 
   <div id="status">connecting…</div>
 
-  <section id="welcome-screen">
-    <h1>Clue-Less</h1>
-    <p>Online Mystery Board Game</p>
+  <section id="welcome-screen" aria-labelledby="welcome-title">
+    <div class="welcome-copy">
+      <p class="welcome-category">Multiplayer mystery</p>
+      <h1 id="welcome-title">Clue-Less</h1>
+      <p class="welcome-description">Find the suspect, the weapon, and the room before another player solves the case.</p>
 
-    <div class="welcome-buttons">
-      <button id="show-character-screen">
-        Join Game
-      </button>
+      <div class="welcome-buttons">
+        <button id="show-character-screen" type="button">Join Game</button>
+        <button id="how-to-play" type="button">How to Play</button>
+      </div>
+    </div>
 
-      <button id="how-to-play">
-        How to Play
-      </button>
+    <div class="welcome-art" aria-hidden="true">
+      <div class="welcome-lock">
+        <span class="welcome-keyhole"></span>
+      </div>
     </div>
   </section>
 
@@ -110,11 +114,19 @@
 
   </section>
 
-  <section id="instructions-screen" class="content-screen" hidden>
-    <div class="screen-heading"><h1>Clue-Less</h1><h2>How to Play</h2></div>
-    <p>Find the secret suspect, weapon and room. Move into rooms and make suggestions to gather clues. Make an accusation when you are ready to solve the mystery.</p>
-    <p>An incorrect accusation prevents further turns, but you still disprove suggestions.</p>
-    <button id="instructions-back">Back</button>
+  <section id="instructions-screen" class="content-screen" aria-labelledby="instructions-title" hidden>
+    <div class="screen-heading">
+      <h1>Clue-Less</h1>
+      <h2 id="instructions-title">How to Play</h2>
+      <p>Find the secret suspect, weapon, and room.</p>
+    </div>
+    <ol class="instructions-steps">
+      <li><h3>Move into a room</h3><p>Choose a highlighted space when it’s your turn.</p></li>
+      <li><h3>Make a suggestion</h3><p>Pick a suspect and a weapon. Your current room is part of the suggestion.</p></li>
+      <li><h3>Make an accusation</h3><p>When you’re ready to solve the case, choose the suspect, weapon, and room.</p></li>
+    </ol>
+    <p class="instructions-warning">An incorrect accusation ends your turns. You still disprove other players’ suggestions.</p>
+    <button id="instructions-back" type="button">Back</button>
   </section>
   <section id="lobby-screen" class="content-screen" hidden>
     <div class="screen-heading"><h1>Clue-Less</h1><h2>Game Lobby</h2><p>Waiting for players to join…</p></div>
@@ -185,5 +197,114 @@
     <div id="log"></div>
   </details>
   <script src="client.js"></script>
+  <script>
+    // Drag the suggestion and accusation dialogs by their titles.
+    for (const id of ["suggestion-dialog", "accusation-dialog"]) {
+      const dialog = document.getElementById(id);
+      const title = dialog?.querySelector("h2");
+      if (!title || title.classList.contains("dialog-drag-handle")) continue;
+
+      title.classList.add("dialog-drag-handle");
+      let x = 0;
+      let y = 0;
+      let drag = null;
+
+      const setPosition = (nextX, nextY) => {
+        x = nextX;
+        y = nextY;
+        dialog.style.translate = `${x}px ${y}px`;
+      };
+
+      title.addEventListener("pointerdown", (event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+
+        const bounds = dialog.getBoundingClientRect();
+        const viewport = document.documentElement;
+        drag = {
+          pointerId: event.pointerId,
+          startX: event.clientX - x,
+          startY: event.clientY - y,
+          minX: x + 8 - bounds.left,
+          maxX: x + viewport.clientWidth - 8 - bounds.right,
+          minY: y + 8 - bounds.top,
+          maxY: y + viewport.clientHeight - 8 - bounds.bottom,
+        };
+        title.setPointerCapture(event.pointerId);
+        title.classList.add("dragging");
+      });
+
+      title.addEventListener("pointermove", (event) => {
+        if (event.pointerId !== drag?.pointerId) return;
+        setPosition(
+          Math.max(drag.minX, Math.min(event.clientX - drag.startX, drag.maxX)),
+          Math.max(drag.minY, Math.min(event.clientY - drag.startY, drag.maxY))
+        );
+      });
+
+      const stopDragging = () => {
+        const pointerId = drag?.pointerId;
+        drag = null;
+        title.classList.remove("dragging");
+        if (pointerId !== undefined && title.hasPointerCapture(pointerId)) {
+          title.releasePointerCapture(pointerId);
+        }
+      };
+
+      title.addEventListener("pointerup", stopDragging);
+      title.addEventListener("pointercancel", stopDragging);
+      title.addEventListener("lostpointercapture", stopDragging);
+
+      const resetPosition = () => {
+        stopDragging();
+        setPosition(0, 0);
+      };
+      dialog.addEventListener("close", resetPosition);
+      window.addEventListener("resize", resetPosition);
+    }
+  </script>
+<script>
+// Show the illustrated case file when Game Results is selected.
+$("result-button").onclick = () => {
+  if (resultMode === "incorrect") {
+    showScreen("game-screen");
+    renderGame();
+    return;
+  }
+
+  const details = $("result-details");
+  details.hidden = false;
+  details.replaceChildren();
+  const cards = Array.isArray(resultCase)
+    ? resultCase
+    : resultCase && typeof resultCase === "object"
+      ? Object.values(resultCase)
+      : resultCase ? [resultCase] : [];
+
+  if (!cards.length) {
+    details.textContent = "The server has not supplied the case file.";
+    return;
+  }
+
+  const heading = document.createElement("h3");
+  heading.textContent = "Secret Case File";
+  const grid = document.createElement("ul");
+  grid.className = "result-card-grid";
+
+  for (const card of cards) {
+    const label = displayCard(card);
+    const item = document.createElement("li");
+    const artwork = document.createElement("div");
+    artwork.className = "hand-card";
+    artwork.dataset.card = typeof card === "string" ? card : (card?.value || card?.name || "");
+    artwork.setAttribute("aria-hidden", "true");
+    const caption = document.createElement("span");
+    caption.textContent = label;
+    item.append(artwork, caption);
+    grid.appendChild(item);
+  }
+
+  details.append(heading, grid);
+};
+</script>
 </body>
 </html>
